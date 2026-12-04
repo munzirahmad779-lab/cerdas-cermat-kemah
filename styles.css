@@ -383,3 +383,6 @@ body {
 
 .baris-dengar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .baris-dengar .btn { flex: 1 1 150px; }
+
+#btnBerhenti { margin-top: 14px; }
+#btnBerikutnya { margin-top: 14px; }
