@@ -26,20 +26,20 @@
 
     <div class="kartu-mode" id="kartuSimulasi">
       <h2>Simulasi Lomba</h2>
-      <p>20 soal campuran dari semua mata pelajaran. 15 detik per soal. Jawaban benar bernilai +100.</p>
+      <p>20 soal campuran dari semua mata pelajaran. Setiap soal dibacakan dulu; waktu menjawab 15 detik mulai sesudahnya. Jawaban benar bernilai +100.</p>
       <p class="terbaik" id="terbaikSimulasi"></p>
       <button class="btn btn-utama btn-besar" id="btnMulaiSimulasi" type="button">Mulai Simulasi</button>
     </div>
 
     <div class="kartu-mode" id="kartuLatihan">
       <h2>Latihan per Mapel</h2>
-      <p>Pilih satu mata pelajaran. 10 soal acak, 20 detik per soal. Cocok untuk latihan santai tanpa skor negatif.</p>
+      <p>Pilih satu mata pelajaran. 10 soal acak, setiap soal dibacakan dulu lalu dijawab dalam 20 detik. Cocok untuk latihan santai tanpa skor negatif.</p>
       <button class="btn btn-kedua btn-besar" id="btnPilihMapel" type="button">Pilih Mata Pelajaran</button>
     </div>
 
     <div class="kartu-mode" id="kartuRebutan">
       <h2>Babak Rebutan</h2>
-      <p>10 soal campuran. Tekan BEL secepatnya, lalu jawab dalam 5 detik. Benar +100, salah -50.</p>
+      <p>10 soal campuran. Dengarkan soal yang dibacakan, tekan BEL secepatnya, lalu jawab dalam 5 detik. Benar +100, salah -50.</p>
       <p class="terbaik" id="terbaikRebutan"></p>
       <button class="btn btn-ketiga btn-besar" id="btnMulaiRebutan" type="button">Mulai Rebutan</button>
     </div>
@@ -72,7 +72,8 @@
       <p class="teks-soal" id="teksSoal">Soal akan tampil di sini.</p>
       <div class="baris-dengar">
         <button class="btn btn-kedua" id="btnDengar" type="button">Dengarkan Soal</button>
-        <button class="btn btn-netral" id="btnBacaOtomatis" type="button">Baca Otomatis: Mati</button>
+        <button class="btn btn-netral" id="btnSuaraSoal" type="button">Suara Soal: Nyala</button>
+        <button class="btn btn-utama" id="btnLewati" type="button" hidden>Lewati Bacaan</button>
       </div>
     </div>
 

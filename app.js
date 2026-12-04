@@ -134,42 +134,89 @@
 
   /* ================= ELEMEN ================= */
   /* ================= SUARA SOAL (SUARA BAWAAN PERANGKAT) ================= */
-  var bacaOtomatis = false;
-  try { bacaOtomatis = localStorage.getItem('cc-baca-otomatis') === '1'; } catch (e) {}
+  /* Alur: setiap soal dibacakan dulu; timer menjawab mulai sesudah bacaan selesai. */
+  var suaraSoalNyala = true;
+  try { suaraSoalNyala = localStorage.getItem('cc-suara-soal') !== '0'; } catch (e) {}
+
+  var daftarSuara = [];
+  var sedangMembaca = false;
+  var pengaturCadanganBaca = null;
+  var tokenBaca = 0;
+
+  function perbaruiDaftarSuara() {
+    if (!('speechSynthesis' in window)) { daftarSuara = []; return; }
+    daftarSuara = window.speechSynthesis.getVoices() || [];
+  }
   function suaraIndonesia() {
-    if (!('speechSynthesis' in window)) return null;
-    var daftar = window.speechSynthesis.getVoices() || [];
-    for (var i = 0; i < daftar.length; i++) {
-      if ((daftar[i].lang || '').toLowerCase().indexOf('id') === 0) return daftar[i];
+    var cadangan = null;
+    for (var i = 0; i < daftarSuara.length; i++) {
+      var v = daftarSuara[i];
+      if ((v.lang || '').toLowerCase().replace('_', '-').indexOf('id') !== 0) continue;
+      if ((v.name || '').toLowerCase().indexOf('google') >= 0) return v;
+      if (!cadangan) cadangan = v;
     }
-    return null;
+    return cadangan;
   }
   if ('speechSynthesis' in window) {
-    window.speechSynthesis.getVoices();
+    perbaruiDaftarSuara();
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
-      window.speechSynthesis.onvoiceschanged = function () { window.speechSynthesis.getVoices(); };
+      window.speechSynthesis.onvoiceschanged = function () { perbaruiDaftarSuara(); };
     }
   }
+
+  function buatUcapan(teks) {
+    var u = new SpeechSynthesisUtterance(teks);
+    u.lang = 'id-ID';
+    u.rate = 0.92;
+    u.pitch = 1;
+    var v = suaraIndonesia();
+    if (v) {
+      try { u.voice = v; } catch (e) { /* suara tidak diterima perangkat; pakai suara bawaan */ }
+    }
+    return u;
+  }
+  function teksSoalLengkap(s) {
+    var huruf = ['A', 'B', 'C', 'D'];
+    var teks = s.q;
+    for (var i = 0; i < 4; i++) teks += ' Pilihan ' + huruf[i] + ': ' + s.o[i] + '.';
+    return teks;
+  }
+  function hentikanCadanganBaca() {
+    if (pengaturCadanganBaca) { clearTimeout(pengaturCadanganBaca); pengaturCadanganBaca = null; }
+  }
   function hentikanBaca() {
+    tokenBaca++;
+    hentikanCadanganBaca();
+    sedangMembaca = false;
+    var btn = document.getElementById('btnLewati');
+    if (btn) btn.hidden = true;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }
   function bacakanSoal() {
     if (!('speechSynthesis' in window) || !sesi) return;
     var s = sesi.daftar[sesi.indeks];
     if (!s) return;
-    hentikanBaca();
-    var huruf = ['A', 'B', 'C', 'D'];
-    var teks = s.q;
-    for (var i = 0; i < 4; i++) teks += ' Pilihan ' + huruf[i] + ': ' + s.o[i] + '.';
-    var u = new SpeechSynthesisUtterance(teks);
-    u.lang = 'id-ID';
-    u.rate = 0.95;
-    var v = suaraIndonesia();
-    if (v) u.voice = v;
-    window.speechSynthesis.speak(u);
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(buatUcapan(teksSoalLengkap(s)));
   }
-  function segarkanLabelBaca() {
-    el('btnBacaOtomatis').textContent = 'Baca Otomatis: ' + (bacaOtomatis ? 'Nyala' : 'Mati');
+  function bacakanHasil(status) {
+    if (!suaraSoalNyala) return;
+    if (!('speechSynthesis' in window) || daftarSuara.length === 0) return;
+    if (!sesi) return;
+    var s = sesi.daftar[sesi.indeks];
+    if (!s) return;
+    var teks;
+    if (status === 'benar') {
+      teks = 'Benar! ' + (s.e || '');
+    } else if (status === 'salah') {
+      teks = 'Jawaban yang benar adalah ' + s.o[s.a] + '. ' + (s.e || '');
+    } else {
+      teks = 'Waktu habis. Jawaban yang benar adalah ' + s.o[s.a] + '. ' + (s.e || '');
+    }
+    window.speechSynthesis.speak(buatUcapan(teks));
+  }
+  function segarkanLabelSuaraSoal() {
+    el('btnSuaraSoal').textContent = 'Suara Soal: ' + (suaraSoalNyala ? 'Nyala' : 'Mati');
   }
 
   function el(id) { return document.getElementById(id); }
@@ -207,8 +254,8 @@
 
   /* ================= KEADAAN SESI ================= */
   var KONFIG = {
-    simulasi: { jumlah: 20, detik: 15, poinBenar: 100, poinSalah: 0, otomatis: true, nama: 'Simulasi Lomba' },
-    latihan: { jumlah: 10, detik: 20, poinBenar: 100, poinSalah: 0, otomatis: true, nama: 'Latihan per Mapel' },
+    simulasi: { jumlah: 20, detik: 15, poinBenar: 100, poinSalah: 0, otomatis: false, nama: 'Simulasi Lomba' },
+    latihan: { jumlah: 10, detik: 20, poinBenar: 100, poinSalah: 0, otomatis: false, nama: 'Latihan per Mapel' },
     rebutan: { jumlah: 10, detikPerebutan: 10, detikJawab: 5, poinBenar: 100, poinSalah: -50, otomatis: false, nama: 'Babak Rebutan' }
   };
 
@@ -322,16 +369,79 @@
     if (sesi.mode === 'rebutan') {
       sesi.fase = 'perebutan';
       el('areaBel').hidden = false;
-      el('btnBel').disabled = false;
-      el('statusBel').textContent = 'Tekan BEL untuk merebut soal!';
+      el('btnBel').disabled = true;
+      el('statusBel').textContent = 'Dengarkan soal dulu ya...';
       kunciPilihan(true);
-      mulaiWaktu(sesi.cfg.detikPerebutan, function () { waktuHabis(); });
     } else {
       el('areaBel').hidden = true;
       sesi.fase = 'jawab';
+      kunciPilihan(true);
+    }
+    if (!mulaiFaseDengar()) {
+      el('btnLewati').hidden = true;
+      mulaiTimerFase();
+    }
+  }
+
+  /* Timer fase aktif hanya dimulai lewat sini: sesudah bacaan selesai atau
+     dilewati, atau langsung bila pembacaan tidak tersedia/dimatikan. */
+  function mulaiTimerFase() {
+    if (!sesi || sesi.terkunci) return;
+    if (sesi.mode === 'rebutan') {
+      el('btnBel').disabled = false;
+      el('statusBel').textContent = 'Tekan BEL untuk merebut soal!';
+      mulaiWaktu(sesi.cfg.detikPerebutan, function () { waktuHabis(); });
+    } else {
+      kunciPilihan(false);
       mulaiWaktu(sesi.cfg.detik, function () { waktuHabis(); });
     }
-    if (bacaOtomatis) bacakanSoal();
+  }
+
+  function selesaikanBacaan() {
+    if (!sedangMembaca) return;
+    sedangMembaca = false;
+    hentikanCadanganBaca();
+    el('btnLewati').hidden = true;
+    mulaiTimerFase();
+  }
+
+  function lewatiBacaan() {
+    if (!sedangMembaca) return;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    selesaikanBacaan();
+  }
+
+  /* Membacakan soal beserta keempat pilihan. Mengembalikan true bila
+     pembacaan dimulai (timer ditunda sampai bacaan selesai); false bila
+     timer harus langsung dimulai (suara soal mati, speechSynthesis tidak
+     ada, atau belum ada suara yang dimuat perangkat). */
+  function mulaiFaseDengar() {
+    if (!suaraSoalNyala) return false;
+    if (!('speechSynthesis' in window)) return false;
+    if (daftarSuara.length === 0) {
+      perbaruiDaftarSuara();
+      if (daftarSuara.length === 0) return false;
+    }
+    var s = sesi.daftar[sesi.indeks];
+    if (!s) return false;
+    sedangMembaca = true;
+    var tokenSaya = ++tokenBaca;
+    el('btnLewati').hidden = false;
+    var batang = el('batangWaktu');
+    batang.style.width = '100%';
+    batang.classList.remove('kuning', 'merah');
+    el('angkaDetik').textContent = 'Dengarkan dulu...';
+    var teks = teksSoalLengkap(s);
+    var u = buatUcapan(teks);
+    u.onend = function () { if (tokenSaya === tokenBaca) selesaikanBacaan(); };
+    u.onerror = function () { if (tokenSaya === tokenBaca) selesaikanBacaan(); };
+    window.speechSynthesis.speak(u);
+    var perkiraanDetik = Math.min(30, teks.length / 11 + 3);
+    hentikanCadanganBaca();
+    pengaturCadanganBaca = setTimeout(function () {
+      if (tokenSaya === tokenBaca) selesaikanBacaan();
+    }, perkiraanDetik * 1000);
+    return true;
   }
 
   function kunciPilihan(kunci) {
@@ -342,6 +452,7 @@
   }
 
   function tekanBel() {
+    if (sedangMembaca) return;
     if (!sesi || sesi.mode !== 'rebutan' || sesi.fase !== 'perebutan' || sesi.terkunci) return;
     bunyi.bel();
     sesi.fase = 'jawab';
@@ -422,9 +533,7 @@
     btn.textContent = sesi.indeks + 1 >= sesi.daftar.length ? 'Lihat Hasil' : 'Soal Berikutnya';
     btn.hidden = false;
 
-    if (sesi.cfg.otomatis) {
-      pengaturLanjut = setTimeout(function () { soalBerikutnya(); }, 2500);
-    }
+    bacakanHasil(status);
   }
 
   function soalBerikutnya() {
@@ -441,6 +550,7 @@
   function tampilHasil() {
     hentikanWaktu();
     hentikanLanjut();
+    hentikanBaca();
     simpanTerbaik(sesi.mode, sesi.mapel, sesi.skor);
     el('modeHasil').textContent = sesi.mode === 'latihan'
       ? 'Latihan: ' + sesi.mapel
@@ -552,12 +662,23 @@
   ikat('btnKembaliBeranda1', function () { bunyi.klik(); segarkanBeranda(); tampilkan(layarBeranda); });
   ikat('btnBel', function () { tekanBel(); });
   ikat('btnBerikutnya', function () { bunyi.klik(); soalBerikutnya(); });
-  ikat('btnDengar', function () { bacakanSoal(); });
-  ikat('btnBacaOtomatis', function () {
-    bacaOtomatis = !bacaOtomatis;
-    try { localStorage.setItem('cc-baca-otomatis', bacaOtomatis ? '1' : '0'); } catch (e) {}
-    segarkanLabelBaca();
-    if (bacaOtomatis) bacakanSoal(); else hentikanBaca();
+  ikat('btnDengar', function () {
+    if (sedangMembaca) return;
+    bacakanSoal();
+  });
+  ikat('btnLewati', function () { lewatiBacaan(); });
+  ikat('btnSuaraSoal', function () {
+    suaraSoalNyala = !suaraSoalNyala;
+    try { localStorage.setItem('cc-suara-soal', suaraSoalNyala ? '1' : '0'); } catch (e) {}
+    segarkanLabelSuaraSoal();
+    if (!suaraSoalNyala) {
+      if (sedangMembaca) {
+        selesaikanBacaan();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } else {
+        hentikanBaca();
+      }
+    }
   });
   ikat('btnBerhenti', function () {
     bunyi.klik();
@@ -583,7 +704,7 @@
     if (suaraNyala) bunyi.klik();
   });
 
-  segarkanLabelBaca();
+  segarkanLabelSuaraSoal();
   segarkanBeranda();
   tampilkan(layarBeranda);
 })();

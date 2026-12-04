@@ -100,6 +100,7 @@ body {
 .btn-ketiga { background: #6a1b9a; }
 .btn-netral { background: #607d8b; }
 .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.btn[hidden] { display: none; }
 
 /* ---------- Kartu mode ---------- */
 .kartu-mode {
