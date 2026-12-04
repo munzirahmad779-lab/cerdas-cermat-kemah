@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Simulasi Cerdas Cermat - Kemah Madrasah</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="styles.css?v=20261204-3">
+<link rel="stylesheet" href="styles.css?v=20261204-4">
 </head>
 <body>
 
@@ -26,22 +26,32 @@
 
     <div class="kartu-mode" id="kartuSimulasi">
       <h2>Simulasi Lomba</h2>
-      <p>20 soal campuran dari semua mata pelajaran. Setiap soal dibacakan dulu; waktu menjawab 15 detik mulai sesudahnya. Jawaban benar bernilai +100.</p>
+      <p>20 soal campuran dari semua mata pelajaran. Setiap soal dibacakan dulu; waktu menjawab 15 detik mulai sesudahnya. Jawaban benar bernilai +100. Teks soal dan jawaban tidak ditampilkan, dengarkan baik-baik lalu tekan hurufnya.</p>
       <p class="terbaik" id="terbaikSimulasi"></p>
       <button class="btn btn-utama btn-besar" id="btnMulaiSimulasi" type="button">Mulai Simulasi</button>
     </div>
 
     <div class="kartu-mode" id="kartuLatihan">
       <h2>Latihan per Mapel</h2>
-      <p>Pilih satu mata pelajaran. 10 soal acak, setiap soal dibacakan dulu lalu dijawab dalam 20 detik. Cocok untuk latihan santai tanpa skor negatif.</p>
+      <p>Pilih satu mata pelajaran. 10 soal acak, setiap soal dibacakan dulu lalu dijawab dalam 20 detik. Cocok untuk latihan santai tanpa skor negatif. Teks soal dan jawaban tidak ditampilkan, dengarkan baik-baik lalu tekan hurufnya.</p>
       <button class="btn btn-kedua btn-besar" id="btnPilihMapel" type="button">Pilih Mata Pelajaran</button>
     </div>
 
     <div class="kartu-mode" id="kartuRebutan">
       <h2>Babak Rebutan</h2>
-      <p>10 soal campuran. Dengarkan soal yang dibacakan, tekan BEL secepatnya, lalu jawab dalam 5 detik. Benar +100, salah -50.</p>
+      <p>10 soal campuran. Dengarkan soal yang dibacakan, tekan BEL secepatnya, lalu jawab dalam 5 detik. Benar +100, salah -50. Teks soal dan jawaban tidak ditampilkan, dengarkan baik-baik lalu tekan hurufnya.</p>
       <p class="terbaik" id="terbaikRebutan"></p>
       <button class="btn btn-ketiga btn-besar" id="btnMulaiRebutan" type="button">Mulai Rebutan</button>
+    </div>
+
+    <div class="kartu-suara">
+      <h2>Suara Pembaca</h2>
+      <p class="label-pilih">Suara pembaca:</p>
+      <div class="pilihan-suara">
+        <button class="btn-pilih-suara" id="btnSuaraPiper" type="button" aria-pressed="true">Suara Natural (Piper)</button>
+        <button class="btn-pilih-suara" id="btnSuaraHp" type="button" aria-pressed="false">Suara HP</button>
+      </div>
+      <p class="catatan-suara">Untuk Bahasa Indonesia, suara saraf yang tersedia saat ini hanya satu; pilihan lainnya adalah suara HP.</p>
     </div>
   </section>
 
@@ -68,8 +78,8 @@
     </div>
 
     <div class="kartu-soal">
-      <p class="chip-materi" id="chipMateri">Materi</p>
-      <p class="teks-soal" id="teksSoal">Soal akan tampil di sini.</p>
+      <p class="ajakan-soal" id="ajakanSoal">Dengarkan soal berikut</p>
+      <p class="status-baca" id="statusBaca"></p>
       <div class="baris-dengar">
         <button class="btn btn-kedua" id="btnDengar" type="button">Dengarkan Soal</button>
         <button class="btn btn-netral" id="btnSuaraSoal" type="button">Suara Soal: Nyala</button>
@@ -86,7 +96,6 @@
 
     <div class="kotak-penjelasan" id="kotakPenjelasan" hidden>
       <p class="hasil-teks" id="hasilTeks"></p>
-      <p class="teks-penjelasan" id="teksPenjelasan"></p>
     </div>
 
     <button class="btn btn-utama btn-besar" id="btnBerikutnya" type="button" hidden>Soal Berikutnya</button>
@@ -114,10 +123,10 @@
 
 </main>
 
-<script src="bank-bahasa-matematika.js?v=20261204-3"></script>
-<script src="bank-agama.js?v=20261204-3"></script>
-<script src="bank-ipas-pancasila.js?v=20261204-3"></script>
+<script src="bank-bahasa-matematika.js?v=20261204-4"></script>
+<script src="bank-agama.js?v=20261204-4"></script>
+<script src="bank-ipas-pancasila.js?v=20261204-4"></script>
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js"></script>
-<script src="app.js?v=20261204-3"></script>
+<script src="app.js?v=20261204-4"></script>
 </body>
 </html>

@@ -148,6 +148,11 @@
   var suaraSoalNyala = true;
   try { suaraSoalNyala = localStorage.getItem('cc-suara-soal') !== '0'; } catch (e) {}
 
+  /* Pilihan mesin suara dari Beranda: 'piper' (suara natural, bawaan)
+     atau 'hp' (suara perangkat saja, Piper tidak dimuat sama sekali). */
+  var pilihanSuara = 'piper';
+  try { pilihanSuara = localStorage.getItem('cc-pilihan-suara') === 'hp' ? 'hp' : 'piper'; } catch (e) {}
+
   var URL_MODEL_SUARA = 'https://huggingface.co/okasi/piper-indonesian-news-tts-onnx-q8/resolve/main/id_ID-news_tts-medium-q8.onnx';
   var URL_FONEM_WASM = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm';
   var URL_FONEM_DATA = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data';
@@ -341,13 +346,21 @@
   function bersihAkhir(teks) {
     return String(teks || '').replace(/[\s.]+$/, '');
   }
-  function potonganSoal(s) {
-    var hasil = pecahKalimat(s.q);
+  /* Potongan bacaan soal beserta teks status layar untuk tiap potongan:
+     kalimat soal berstatus "Membacakan soal...", tiap pilihan berstatus
+     "Pilihan A..." dan seterusnya. */
+  function potonganDanStatusSoal(s) {
+    var kalimat = pecahKalimat(s.q);
+    var potongan = kalimat.slice();
+    var status = [];
+    var i;
+    for (i = 0; i < kalimat.length; i++) status.push('Membacakan soal...');
     var huruf = ['A', 'B', 'C', 'D'];
-    for (var i = 0; i < 4; i++) {
-      hasil.push(huruf[i] + '. ' + bersihAkhir(s.o[i]) + '.');
+    for (i = 0; i < 4; i++) {
+      potongan.push(huruf[i] + '. ' + bersihAkhir(s.o[i]) + '.');
+      status.push('Pilihan ' + huruf[i] + '...');
     }
-    return hasil;
+    return { potongan: potongan, status: status };
   }
   function potonganHasil(status, s) {
     var awal;
@@ -396,7 +409,7 @@
     if (sedangMembaca) el('angkaDetik').textContent = 'Dengarkan dulu...';
   }
 
-  function putarPotongan(potongan, selesaiFn) {
+  function putarPotongan(potongan, selesaiFn, statusFn) {
     hentikanPutar();
     if (!potongan || potongan.length === 0) {
       if (selesaiFn) selesaiFn();
@@ -407,9 +420,11 @@
       potongan: potongan,
       indeks: 0,
       selesai: selesaiFn,
+      status: statusFn || null,
       janjiBlob: {}
     };
     antrePutar = antre;
+    if (pilihanSuara === 'hp') { putarBerikutnyaCadangan(antre); return; }
     if (piperStatus === 'siap') { putarBerikutnyaPiper(antre); return; }
     if (piperStatus === 'gagal') { putarBerikutnyaCadangan(antre); return; }
     piperMuat().then(function (ok) {
@@ -453,6 +468,7 @@
       a.onended = lanjut;
       a.onerror = lanjut;
       a.src = url;
+      if (antre.status) antre.status(i);
       if (i === 0) tandaiMulaiPutar();
       var janjiPutar = a.play();
       if (janjiPutar && janjiPutar.catch) janjiPutar.catch(function () { lanjut(); });
@@ -481,6 +497,7 @@
     }
     u.onend = lanjut;
     u.onerror = lanjut;
+    if (antre.status) antre.status(antre.indeks);
     if (antre.indeks === 0) tandaiMulaiPutar();
     window.speechSynthesis.speak(u);
   }
@@ -495,11 +512,23 @@
     var btn = document.getElementById('btnLewati');
     if (btn) btn.hidden = true;
   }
+  function teksSiapJawab() {
+    return sesi && sesi.mode === 'rebutan' && sesi.fase === 'perebutan'
+      ? 'Siap! Tekan BEL!'
+      : 'Silakan jawab!';
+  }
   function bacakanSoal() {
     if (!sesi) return;
     var s = sesi.daftar[sesi.indeks];
     if (!s) return;
-    putarPotongan(potonganSoal(s), null);
+    var paket = potonganDanStatusSoal(s);
+    putarPotongan(paket.potongan, function () {
+      if (sesi && !sesi.terkunci && !sedangMembaca) {
+        el('statusBaca').textContent = teksSiapJawab();
+      }
+    }, function (i) {
+      el('statusBaca').textContent = paket.status[i] || '';
+    });
   }
   function segarkanLabelSuaraSoal() {
     el('btnSuaraSoal').textContent = 'Suara Soal: ' + (suaraSoalNyala ? 'Nyala' : 'Mati');
@@ -597,6 +626,22 @@
   }
 
   /* ================= ALUR SESI ================= */
+  /* Salin soal untuk sesi dengan urutan pilihan diacak; bank asli tidak
+     diubah dan indeks jawaban benar dipetakan ulang mengikuti acakan. */
+  function salinSoalAcakPilihan(s) {
+    var pasangan = [];
+    for (var i = 0; i < s.o.length; i++) {
+      pasangan.push({ teks: s.o[i], benar: i === s.a });
+    }
+    var teracak = acak(pasangan);
+    var baru = { q: s.q, o: [], a: 0, e: s.e, s: s.s, m: s.m };
+    for (var j = 0; j < teracak.length; j++) {
+      baru.o.push(teracak[j].teks);
+      if (teracak[j].benar) baru.a = j;
+    }
+    return baru;
+  }
+
   function mulaiSesi(mode, mapel) {
     var bank = mode === 'latihan' ? soalPerMapel(mapel) : semuaSoal();
     if (bank.length === 0) {
@@ -608,7 +653,7 @@
       mode: mode,
       mapel: mapel || null,
       cfg: cfg,
-      daftar: ambilSoal(bank, cfg.jumlah),
+      daftar: ambilSoal(bank, cfg.jumlah).map(salinSoalAcakPilihan),
       indeks: 0,
       skor: 0,
       benar: 0,
@@ -619,7 +664,7 @@
       terkunci: false
     };
     tampilkan(layarSoal);
-    if (suaraSoalNyala && piperStatus === 'belum') piperMuat();
+    if (suaraSoalNyala && pilihanSuara === 'piper' && piperStatus === 'belum') piperMuat();
     tampilSoal();
   }
 
@@ -635,8 +680,11 @@
       : sesi.cfg.nama;
     el('labelNomor').textContent = 'Soal ' + (sesi.indeks + 1) + ' dari ' + sesi.daftar.length;
     el('labelSkor').textContent = String(sesi.skor);
-    el('chipMateri').textContent = (s.s ? s.s + ' - ' : '') + (s.m || 'Materi umum');
-    el('teksSoal').textContent = s.q;
+    /* Mode dengar murni: teks soal dan teks jawaban TIDAK ditulis ke
+       layar sama sekali; anak hanya mendengar bacaan sistem. */
+    var namaMapel = sesi.mode === 'latihan' ? sesi.mapel : (s.s || 'Umum');
+    el('ajakanSoal').textContent = 'Dengarkan soal materi ' + namaMapel + ' berikut';
+    el('statusBaca').textContent = '';
     el('kotakPenjelasan').hidden = true;
     el('kotakPenjelasan').classList.remove('kalah', 'hangus');
     el('btnBerikutnya').hidden = true;
@@ -649,13 +697,8 @@
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'tombol-pilihan';
-        var lingkaran = document.createElement('span');
-        lingkaran.className = 'huruf';
-        lingkaran.textContent = huruf[idx];
-        var teks = document.createElement('span');
-        teks.textContent = s.o[idx];
-        b.appendChild(lingkaran);
-        b.appendChild(teks);
+        b.textContent = huruf[idx];
+        b.setAttribute('aria-label', 'Pilihan ' + huruf[idx]);
         b.addEventListener('click', function () { jawab(idx); });
         wadah.appendChild(b);
       })(i);
@@ -682,6 +725,7 @@
      dilewati, atau langsung bila pembacaan tidak tersedia/dimatikan. */
   function mulaiTimerFase() {
     if (!sesi || sesi.terkunci) return;
+    el('statusBaca').textContent = teksSiapJawab();
     if (sesi.mode === 'rebutan') {
       el('btnBel').disabled = false;
       el('statusBel').textContent = 'Tekan BEL untuk merebut soal!';
@@ -714,7 +758,8 @@
     if (!suaraSoalNyala) return false;
     var s = sesi.daftar[sesi.indeks];
     if (!s) return false;
-    if (piperStatus === 'gagal') {
+    var akanPiper = pilihanSuara === 'piper' && piperStatus !== 'gagal';
+    if (!akanPiper) {
       if (!('speechSynthesis' in window)) return false;
       if (daftarSuara.length === 0) {
         perbaruiDaftarSuara();
@@ -726,12 +771,18 @@
     var batang = el('batangWaktu');
     batang.style.width = '100%';
     batang.classList.remove('kuning', 'merah');
-    el('angkaDetik').textContent = piperStatus === 'siap' || piperStatus === 'gagal'
-      ? 'Dengarkan dulu...'
-      : 'Menyiapkan suara...';
-    var potongan = potonganSoal(s);
-    putarPotongan(potongan, function () { selesaikanBacaan(); });
-    var totalKarakter = potongan.join(' ').length;
+    var sedangMemuatPiper = akanPiper && piperStatus !== 'siap';
+    el('angkaDetik').textContent = sedangMemuatPiper
+      ? 'Menyiapkan suara...'
+      : 'Dengarkan dulu...';
+    el('statusBaca').textContent = sedangMemuatPiper
+      ? 'Menyiapkan suara...'
+      : 'Membacakan soal...';
+    var paket = potonganDanStatusSoal(s);
+    putarPotongan(paket.potongan, function () { selesaikanBacaan(); }, function (i) {
+      el('statusBaca').textContent = paket.status[i] || '';
+    });
+    var totalKarakter = paket.potongan.join(' ').length;
     hentikanCadanganBaca();
     pengaturCadanganBaca = setTimeout(function () {
       selesaikanBacaan();
@@ -753,6 +804,7 @@
     sesi.fase = 'jawab';
     el('btnBel').disabled = true;
     el('statusBel').textContent = 'Bel berbunyi! Jawab dalam 5 detik!';
+    el('statusBaca').textContent = 'Silakan jawab!';
     kunciPilihan(false);
     mulaiWaktu(sesi.cfg.detikJawab, function () { waktuHabis(); });
   }
@@ -800,6 +852,7 @@
       else if (i === dipilih) tombol[i].classList.add('salah-dipilih');
     }
     el('labelSkor').textContent = String(sesi.skor);
+    el('statusBaca').textContent = '';
     if (sesi.mode === 'rebutan') {
       el('btnBel').disabled = true;
       el('statusBel').textContent = status === 'hangus'
@@ -822,7 +875,8 @@
       hasil.textContent = 'Waktu habis. Soal ini hangus.';
       kotak.classList.add('hangus');
     }
-    el('teksPenjelasan').textContent = s.e || 'Jawaban yang benar sudah ditandai hijau.';
+    /* Penjelasan tidak ditampilkan di layar soal; hanya dibacakan
+       sistem lewat potonganHasil di bawah. */
 
     var btn = el('btnBerikutnya');
     btn.textContent = sesi.indeks + 1 >= sesi.daftar.length ? 'Lihat Hasil' : 'Soal Berikutnya';
@@ -995,6 +1049,20 @@
       }
     }
   });
+  function segarkanPilihanSuara() {
+    var piper = pilihanSuara === 'piper';
+    el('btnSuaraPiper').classList.toggle('aktif', piper);
+    el('btnSuaraPiper').setAttribute('aria-pressed', piper ? 'true' : 'false');
+    el('btnSuaraHp').classList.toggle('aktif', !piper);
+    el('btnSuaraHp').setAttribute('aria-pressed', piper ? 'false' : 'true');
+  }
+  function aturPilihanSuara(nilai) {
+    pilihanSuara = nilai === 'hp' ? 'hp' : 'piper';
+    try { localStorage.setItem('cc-pilihan-suara', pilihanSuara); } catch (e) {}
+    segarkanPilihanSuara();
+  }
+  ikat('btnSuaraPiper', function () { bunyi.klik(); aturPilihanSuara('piper'); });
+  ikat('btnSuaraHp', function () { bunyi.klik(); aturPilihanSuara('hp'); });
   ikat('btnBerhenti', function () {
     bunyi.klik();
     hentikanWaktu();
@@ -1020,6 +1088,7 @@
   });
 
   segarkanLabelSuaraSoal();
+  segarkanPilihanSuara();
   segarkanBeranda();
   tampilkan(layarBeranda);
 })();

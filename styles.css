@@ -119,6 +119,38 @@ body {
 #kartuRebutan { border-color: #ce93d8; }
 #kartuRebutan h2 { color: #6a1b9a; }
 
+/* ---------- Kartu pilihan suara ---------- */
+.kartu-suara {
+  background: #ffffff;
+  border: 4px solid #a5d6a7;
+  border-radius: 22px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 14px rgba(46, 125, 50, 0.12);
+}
+.kartu-suara h2 { margin: 0 0 6px; font-size: 1.5rem; color: #2e7d32; }
+.kartu-suara .label-pilih { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.pilihan-suara { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.btn-pilih-suara {
+  flex: 1 1 180px;
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  padding: 14px;
+  border-radius: 14px;
+  border: 3px solid #90a4ae;
+  background: #eceff1;
+  color: #37474f;
+  cursor: pointer;
+  min-height: 56px;
+}
+.btn-pilih-suara.aktif {
+  background: #2e7d32;
+  border-color: #1b5e20;
+  color: #ffffff;
+}
+.catatan-suara { font-size: 0.95rem; color: #455a64; margin: 6px 0 0; line-height: 1.45; }
+
 /* ---------- Daftar mapel ---------- */
 .daftar-mapel { display: grid; gap: 12px; margin-bottom: 18px; }
 .tombol-mapel {
@@ -209,22 +241,21 @@ body {
   margin-bottom: 16px;
   box-shadow: 0 6px 16px rgba(21, 101, 192, 0.15);
 }
-.chip-materi {
-  display: inline-block;
-  margin: 0 0 10px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  background: #fff3e0;
-  border: 2px solid #ef6c00;
-  color: #e65100;
+.ajakan-soal {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  line-height: 1.4;
   font-weight: 800;
-  font-size: 0.95rem;
+  text-align: center;
+  color: #0d47a1;
 }
-.teks-soal {
+.status-baca {
   margin: 0;
-  font-size: 1.45rem;
-  line-height: 1.5;
-  font-weight: 700;
+  min-height: 1.5em;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ef6c00;
 }
 
 /* ---------- Bel rebutan ---------- */
@@ -247,52 +278,47 @@ body {
 .btn-bel[disabled] { opacity: 0.5; cursor: not-allowed; }
 .status-bel { font-size: 1.15rem; font-weight: 800; color: #6a1b9a; margin: 12px 0 0; }
 
-/* ---------- Pilihan jawaban ---------- */
-.pilihan { display: grid; gap: 12px; margin-bottom: 16px; }
+/* ---------- Pilihan jawaban (mode dengar: hanya huruf) ---------- */
+.pilihan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
 .tombol-pilihan {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: center;
   width: 100%;
   font-family: inherit;
-  font-size: 1.2rem;
-  font-weight: 700;
-  text-align: left;
-  padding: 16px;
-  border-radius: 16px;
-  border: 3px solid #1565c0;
-  background: #ffffff;
-  color: #1d2b38;
-  cursor: pointer;
-  min-height: 64px;
-  line-height: 1.4;
-}
-.tombol-pilihan .huruf {
-  flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #1565c0;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
+  font-size: 3rem;
   font-weight: 900;
+  text-align: center;
+  padding: 10px;
+  border-radius: 20px;
+  border: 4px solid #1565c0;
+  background: #ffffff;
+  color: #0d47a1;
+  cursor: pointer;
+  min-height: 118px;
+  line-height: 1.1;
+  box-shadow: 0 5px 0 rgba(21, 101, 192, 0.35);
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
 }
-.tombol-pilihan[disabled] { cursor: default; opacity: 0.85; }
+.tombol-pilihan:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(21, 101, 192, 0.35); }
+.tombol-pilihan[disabled] { cursor: default; opacity: 0.8; box-shadow: none; }
 .tombol-pilihan.benar {
   background: #c8e6c9;
   border-color: #2e7d32;
+  color: #1b5e20;
   opacity: 1;
 }
-.tombol-pilihan.benar .huruf { background: #2e7d32; }
 .tombol-pilihan.salah-dipilih {
   background: #ffcdd2;
   border-color: #c62828;
+  color: #b71c1c;
   opacity: 1;
 }
-.tombol-pilihan.salah-dipilih .huruf { background: #c62828; }
 
 /* ---------- Penjelasan ---------- */
 .kotak-penjelasan {
@@ -304,8 +330,7 @@ body {
 }
 .kotak-penjelasan.kalah { border-color: #c62828; background: #ffebee; }
 .kotak-penjelasan.hangus { border-color: #ef6c00; background: #fff3e0; }
-.hasil-teks { margin: 0 0 6px; font-size: 1.25rem; font-weight: 900; }
-.teks-penjelasan { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+.hasil-teks { margin: 0; font-size: 1.25rem; font-weight: 900; }
 
 /* ---------- Hasil ---------- */
 .mode-hasil { text-align: center; font-size: 1.1rem; font-weight: 700; color: #455a64; margin: 0; }
@@ -375,8 +400,9 @@ body {
 @media (max-width: 480px) {
   .judul-besar h1 { font-size: 1.8rem; }
   .subjudul { font-size: 1.15rem; }
-  .teks-soal { font-size: 1.25rem; }
-  .tombol-pilihan { font-size: 1.08rem; padding: 14px; }
+  .ajakan-soal { font-size: 1.3rem; }
+  .status-baca { font-size: 1.1rem; }
+  .tombol-pilihan { font-size: 2.5rem; min-height: 104px; }
   .skor-besar { font-size: 3.4rem; }
   .btn-bel { width: 150px; height: 150px; font-size: 1.9rem; }
   .brand { font-size: 1rem; }
