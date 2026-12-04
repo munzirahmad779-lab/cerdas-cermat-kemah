@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Cerdas Cermat - Kemah Madrasah</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">Simulasi Cerdas Cermat</div>
+  <button id="btnSuara" class="btn-suara" type="button" aria-pressed="false">Suara: Nyala</button>
+</header>
+
+<main class="wadah">
+
+  <!-- ============ BERANDA ============ -->
+  <section id="layarBeranda" class="layar">
+    <div class="judul-besar">
+      <h1>Simulasi Cerdas Cermat</h1>
+      <p class="subjudul">Kemah Madrasah</p>
+      <p class="info-bank" id="infoBank">Memuat bank soal...</p>
+    </div>
+
+    <div class="kartu-mode" id="kartuSimulasi">
+      <h2>Simulasi Lomba</h2>
+      <p>20 soal campuran dari semua mata pelajaran. 15 detik per soal. Jawaban benar bernilai +100.</p>
+      <p class="terbaik" id="terbaikSimulasi"></p>
+      <button class="btn btn-utama btn-besar" id="btnMulaiSimulasi" type="button">Mulai Simulasi</button>
+    </div>
+
+    <div class="kartu-mode" id="kartuLatihan">
+      <h2>Latihan per Mapel</h2>
+      <p>Pilih satu mata pelajaran. 10 soal acak, 20 detik per soal. Cocok untuk latihan santai tanpa skor negatif.</p>
+      <button class="btn btn-kedua btn-besar" id="btnPilihMapel" type="button">Pilih Mata Pelajaran</button>
+    </div>
+
+    <div class="kartu-mode" id="kartuRebutan">
+      <h2>Babak Rebutan</h2>
+      <p>10 soal campuran. Tekan BEL secepatnya, lalu jawab dalam 5 detik. Benar +100, salah -50.</p>
+      <p class="terbaik" id="terbaikRebutan"></p>
+      <button class="btn btn-ketiga btn-besar" id="btnMulaiRebutan" type="button">Mulai Rebutan</button>
+    </div>
+  </section>
+
+  <!-- ============ PILIH MAPEL ============ -->
+  <section id="layarMapel" class="layar" hidden>
+    <h1 class="judul-layar">Latihan per Mapel</h1>
+    <p class="petunjuk">Pilih mata pelajaran yang ingin dilatih. Setiap sesi berisi 10 soal acak.</p>
+    <div id="daftarMapel" class="daftar-mapel"></div>
+    <button class="btn btn-netral btn-besar" id="btnKembaliBeranda1" type="button">Ke Beranda</button>
+  </section>
+
+  <!-- ============ SOAL ============ -->
+  <section id="layarSoal" class="layar" hidden>
+    <div class="kepala-soal">
+      <div class="baris-kepala">
+        <span class="label-mode" id="labelMode">Simulasi Lomba</span>
+        <span class="label-nomor" id="labelNomor">Soal 1 dari 20</span>
+        <span class="label-skor">Skor: <strong id="labelSkor">0</strong></span>
+      </div>
+      <div class="bungkus-waktu">
+        <div class="batang-waktu" id="batangWaktu"></div>
+        <span class="angka-detik" id="angkaDetik">15</span>
+      </div>
+    </div>
+
+    <div class="kartu-soal">
+      <p class="chip-materi" id="chipMateri">Materi</p>
+      <p class="teks-soal" id="teksSoal">Soal akan tampil di sini.</p>
+      <div class="baris-dengar">
+        <button class="btn btn-kedua" id="btnDengar" type="button">Dengarkan Soal</button>
+        <button class="btn btn-netral" id="btnBacaOtomatis" type="button">Baca Otomatis: Mati</button>
+      </div>
+    </div>
+
+    <div class="area-bel" id="areaBel" hidden>
+      <button class="btn-bel" id="btnBel" type="button">BEL</button>
+      <p class="status-bel" id="statusBel">Tekan BEL untuk merebut soal!</p>
+    </div>
+
+    <div class="pilihan" id="daftarPilihan"></div>
+
+    <div class="kotak-penjelasan" id="kotakPenjelasan" hidden>
+      <p class="hasil-teks" id="hasilTeks"></p>
+      <p class="teks-penjelasan" id="teksPenjelasan"></p>
+    </div>
+
+    <button class="btn btn-utama btn-besar" id="btnBerikutnya" type="button" hidden>Soal Berikutnya</button>
+    <button class="btn btn-netral" id="btnBerhenti" type="button">Berhenti dan Ke Beranda</button>
+  </section>
+
+  <!-- ============ HASIL ============ -->
+  <section id="layarHasil" class="layar" hidden>
+    <h1 class="judul-layar">Hasil Latihan</h1>
+    <p class="mode-hasil" id="modeHasil"></p>
+    <div class="skor-besar" id="skorAkhir">0</div>
+    <p class="pesan-hasil" id="pesanHasil"></p>
+    <div class="statistik">
+      <div class="stat"><span class="stat-angka" id="statBenar">0</span><span class="stat-label">Benar</span></div>
+      <div class="stat"><span class="stat-angka" id="statSalah">0</span><span class="stat-label">Salah</span></div>
+      <div class="stat"><span class="stat-angka" id="statHangus">0</span><span class="stat-label">Hangus</span></div>
+    </div>
+    <h2 class="judul-ulasan">Ulasan Soal</h2>
+    <div id="daftarUlasan" class="daftar-ulasan"></div>
+    <div class="baris-tombol">
+      <button class="btn btn-utama btn-besar" id="btnMainLagi" type="button">Main Lagi</button>
+      <button class="btn btn-netral btn-besar" id="btnKeBeranda" type="button">Ke Beranda</button>
+    </div>
+  </section>
+
+</main>
+
+<script src="bank-bahasa-matematika.js"></script>
+<script src="bank-agama.js"></script>
+<script src="bank-ipas-pancasila.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

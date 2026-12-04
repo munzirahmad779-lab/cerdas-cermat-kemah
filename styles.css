@@ -1,0 +1,385 @@
+/* Simulasi Cerdas Cermat - Kemah Madrasah */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", "Trebuchet MS", Verdana, sans-serif;
+  background: linear-gradient(180deg, #e8f6ff 0%, #fff7e0 100%);
+  color: #1d2b38;
+  min-height: 100vh;
+}
+
+/* ---------- Kepala tetap ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #1565c0;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.brand {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.btn-suara {
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 10px 16px;
+  border: 3px solid #ffffff;
+  border-radius: 999px;
+  background: #2e7d32;
+  color: #ffffff;
+  cursor: pointer;
+  min-height: 48px;
+}
+.btn-suara.bisu { background: #b71c1c; }
+
+/* ---------- Tata letak ---------- */
+.wadah {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px 14px 48px;
+}
+
+.layar { display: block; }
+.layar[hidden] { display: none; }
+
+.judul-besar { text-align: center; margin: 10px 0 22px; }
+.judul-besar h1 {
+  font-size: 2.2rem;
+  margin: 0 0 4px;
+  color: #0d47a1;
+  line-height: 1.15;
+}
+.subjudul {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #ef6c00;
+  margin: 0 0 8px;
+}
+.info-bank { font-size: 1rem; color: #455a64; margin: 0; }
+
+.judul-layar {
+  font-size: 1.8rem;
+  color: #0d47a1;
+  text-align: center;
+  margin: 6px 0 10px;
+}
+.petunjuk { text-align: center; font-size: 1.05rem; margin: 0 0 16px; }
+
+/* ---------- Tombol umum ---------- */
+.btn {
+  display: inline-block;
+  font-family: inherit;
+  font-weight: 800;
+  border: none;
+  border-radius: 16px;
+  padding: 12px 22px;
+  cursor: pointer;
+  color: #ffffff;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.05s ease, box-shadow 0.05s ease;
+}
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2); }
+.btn-besar { font-size: 1.2rem; width: 100%; padding: 16px 22px; margin-top: 10px; }
+.btn-utama { background: #2e7d32; }
+.btn-kedua { background: #ef6c00; }
+.btn-ketiga { background: #6a1b9a; }
+.btn-netral { background: #607d8b; }
+.btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Kartu mode ---------- */
+.kartu-mode {
+  background: #ffffff;
+  border: 4px solid #90caf9;
+  border-radius: 22px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 14px rgba(21, 101, 192, 0.12);
+}
+.kartu-mode h2 { margin: 0 0 6px; font-size: 1.5rem; color: #0d47a1; }
+.kartu-mode p { margin: 0 0 6px; font-size: 1.05rem; line-height: 1.45; }
+.kartu-mode .terbaik { font-weight: 800; color: #2e7d32; min-height: 1.2em; }
+#kartuLatihan { border-color: #ffcc80; }
+#kartuLatihan h2 { color: #e65100; }
+#kartuRebutan { border-color: #ce93d8; }
+#kartuRebutan h2 { color: #6a1b9a; }
+
+/* ---------- Daftar mapel ---------- */
+.daftar-mapel { display: grid; gap: 12px; margin-bottom: 18px; }
+.tombol-mapel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 3px solid #1565c0;
+  background: #ffffff;
+  color: #0d47a1;
+  cursor: pointer;
+  min-height: 60px;
+}
+.tombol-mapel .keterangan-mapel {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #455a64;
+  text-align: right;
+}
+.tombol-mapel[disabled] { opacity: 0.5; cursor: not-allowed; border-color: #90a4ae; color: #607d8b; }
+
+/* ---------- Kepala soal ---------- */
+.kepala-soal {
+  background: #ffffff;
+  border-radius: 18px;
+  border: 3px solid #90caf9;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.baris-kepala {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.label-mode { color: #0d47a1; }
+.label-skor { color: #2e7d32; }
+
+.bungkus-waktu {
+  position: relative;
+  height: 30px;
+  background: #eceff1;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 2px solid #b0bec5;
+}
+.batang-waktu {
+  height: 100%;
+  width: 100%;
+  background: #43a047;
+  border-radius: 999px;
+  transition: width 0.1s linear, background-color 0.3s ease;
+}
+.batang-waktu.kuning { background: #fdd835; }
+.batang-waktu.merah { background: #e53935; }
+.angka-detik {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: #263238;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  padding: 1px 10px;
+  min-width: 44px;
+  text-align: center;
+}
+
+/* ---------- Kartu soal ---------- */
+.kartu-soal {
+  background: #ffffff;
+  border: 4px solid #1565c0;
+  border-radius: 22px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 16px rgba(21, 101, 192, 0.15);
+}
+.chip-materi {
+  display: inline-block;
+  margin: 0 0 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #fff3e0;
+  border: 2px solid #ef6c00;
+  color: #e65100;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.teks-soal {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.5;
+  font-weight: 700;
+}
+
+/* ---------- Bel rebutan ---------- */
+.area-bel { text-align: center; margin-bottom: 16px; }
+.btn-bel {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 8px solid #b71c1c;
+  background: radial-gradient(circle at 35% 30%, #ff8a80, #e53935 60%, #c62828);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: 2px;
+  cursor: pointer;
+  box-shadow: 0 10px 0 #7f0000, 0 14px 24px rgba(0, 0, 0, 0.3);
+}
+.btn-bel:active { transform: translateY(6px); box-shadow: 0 4px 0 #7f0000; }
+.btn-bel[disabled] { opacity: 0.5; cursor: not-allowed; }
+.status-bel { font-size: 1.15rem; font-weight: 800; color: #6a1b9a; margin: 12px 0 0; }
+
+/* ---------- Pilihan jawaban ---------- */
+.pilihan { display: grid; gap: 12px; margin-bottom: 16px; }
+.tombol-pilihan {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: left;
+  padding: 16px;
+  border-radius: 16px;
+  border: 3px solid #1565c0;
+  background: #ffffff;
+  color: #1d2b38;
+  cursor: pointer;
+  min-height: 64px;
+  line-height: 1.4;
+}
+.tombol-pilihan .huruf {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #1565c0;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.tombol-pilihan[disabled] { cursor: default; opacity: 0.85; }
+.tombol-pilihan.benar {
+  background: #c8e6c9;
+  border-color: #2e7d32;
+  opacity: 1;
+}
+.tombol-pilihan.benar .huruf { background: #2e7d32; }
+.tombol-pilihan.salah-dipilih {
+  background: #ffcdd2;
+  border-color: #c62828;
+  opacity: 1;
+}
+.tombol-pilihan.salah-dipilih .huruf { background: #c62828; }
+
+/* ---------- Penjelasan ---------- */
+.kotak-penjelasan {
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+  border: 3px solid #2e7d32;
+  background: #e8f5e9;
+}
+.kotak-penjelasan.kalah { border-color: #c62828; background: #ffebee; }
+.kotak-penjelasan.hangus { border-color: #ef6c00; background: #fff3e0; }
+.hasil-teks { margin: 0 0 6px; font-size: 1.25rem; font-weight: 900; }
+.teks-penjelasan { margin: 0; font-size: 1.05rem; line-height: 1.5; }
+
+/* ---------- Hasil ---------- */
+.mode-hasil { text-align: center; font-size: 1.1rem; font-weight: 700; color: #455a64; margin: 0; }
+.skor-besar {
+  text-align: center;
+  font-size: 4.2rem;
+  font-weight: 900;
+  color: #2e7d32;
+  margin: 6px 0;
+  line-height: 1.1;
+}
+.pesan-hasil {
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #0d47a1;
+  margin: 0 0 18px;
+}
+.statistik {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-bottom: 22px;
+}
+.stat {
+  flex: 1;
+  max-width: 160px;
+  background: #ffffff;
+  border: 3px solid #90caf9;
+  border-radius: 16px;
+  padding: 12px 6px;
+  text-align: center;
+}
+.stat-angka { display: block; font-size: 2rem; font-weight: 900; }
+.stat-label { font-size: 1rem; font-weight: 700; color: #455a64; }
+
+.judul-ulasan { font-size: 1.4rem; color: #0d47a1; margin: 0 0 12px; }
+.daftar-ulasan { display: grid; gap: 12px; margin-bottom: 20px; }
+.kartu-ulasan {
+  background: #ffffff;
+  border-radius: 16px;
+  border-left: 10px solid #2e7d32;
+  padding: 14px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.kartu-ulasan.gagal { border-left-color: #c62828; }
+.kartu-ulasan.hangus { border-left-color: #ef6c00; }
+.kartu-ulasan .u-soal { margin: 0 0 6px; font-weight: 800; font-size: 1.05rem; line-height: 1.45; }
+.kartu-ulasan .u-meta { margin: 0 0 6px; font-size: 0.92rem; font-weight: 700; color: #455a64; }
+.kartu-ulasan .u-jawaban { margin: 0 0 6px; font-size: 1rem; }
+.kartu-ulasan .u-penjelasan { margin: 0; font-size: 0.98rem; line-height: 1.5; color: #37474f; }
+.lencana {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: #ffffff;
+  background: #2e7d32;
+}
+.lencana.gagal { background: #c62828; }
+.lencana.hangus { background: #ef6c00; }
+
+.baris-tombol { display: grid; gap: 4px; }
+
+/* ---------- Layar kecil ---------- */
+@media (max-width: 480px) {
+  .judul-besar h1 { font-size: 1.8rem; }
+  .subjudul { font-size: 1.15rem; }
+  .teks-soal { font-size: 1.25rem; }
+  .tombol-pilihan { font-size: 1.08rem; padding: 14px; }
+  .skor-besar { font-size: 3.4rem; }
+  .btn-bel { width: 150px; height: 150px; font-size: 1.9rem; }
+  .brand { font-size: 1rem; }
+}
+
+.baris-dengar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.baris-dengar .btn { flex: 1 1 150px; }
