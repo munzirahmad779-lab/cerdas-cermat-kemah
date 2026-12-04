@@ -133,29 +133,176 @@
   };
 
   /* ================= ELEMEN ================= */
-  /* ================= SUARA SOAL (SUARA BAWAAN PERANGKAT) ================= */
-  /* Alur: setiap soal dibacakan dulu; timer menjawab mulai sesudah bacaan selesai. */
+  /* ================= SUARA SOAL (PIPER + CADANGAN SUARA PERANGKAT) ================= */
+  /* Mesin utama: Piper, suara saraf Bahasa Indonesia id_ID-news_tts-medium
+     (model Q8 dari okasi/piper-indonesian-news-tts-onnx-q8 di Hugging Face),
+     berjalan sepenuhnya di peramban: fonemizer piper_phonemize (WASM,
+     berkas lokal suara/piper.js + data espeak dari CDN jsdelivr) dan
+     ONNX Runtime Web. Jalur ini meniru implementasi piper-tts-web
+     (Mintplex-Labs) tetapi menerima URL model kustom, karena katalog
+     piper-tts-web tidak menyediakan suara id_ID.
+     Bila Piper gagal dimuat (CDN/model/WASM gagal), cadangan memakai
+     speechSynthesis perangkat dengan suara id non-Google diutamakan.
+     Semua bacaan dipecah per potongan pendek (soal per kalimat, tiap
+     pilihan sendiri, hasil sendiri) agar tidak terpotong di tengah. */
   var suaraSoalNyala = true;
   try { suaraSoalNyala = localStorage.getItem('cc-suara-soal') !== '0'; } catch (e) {}
 
-  var daftarSuara = [];
+  var URL_MODEL_SUARA = 'https://huggingface.co/okasi/piper-indonesian-news-tts-onnx-q8/resolve/main/id_ID-news_tts-medium-q8.onnx';
+  var URL_FONEM_WASM = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm';
+  var URL_FONEM_DATA = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data';
+  var URL_ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+
   var sedangMembaca = false;
   var pengaturCadanganBaca = null;
+  var pengaturPengawasHasil = null;
   var tokenBaca = 0;
 
+  /* ---------- keadaan Piper ---------- */
+  var piperStatus = 'belum'; /* belum | memuat | siap | gagal */
+  var piperJanji = null;
+  var piperSesi = null;
+  var piperKonfig = null;
+  var piperFonemizer = null;
+
+  function piperMuat() {
+    if (piperStatus === 'siap') return Promise.resolve(true);
+    if (piperStatus === 'gagal') return Promise.resolve(false);
+    if (piperJanji) return piperJanji;
+    piperStatus = 'memuat';
+    piperJanji = (async function () {
+      try {
+        if (!window.ort) throw new Error('onnxruntime-web tidak termuat');
+        window.ort.env.wasm.wasmPaths = URL_ORT_DIST;
+        window.ort.env.wasm.numThreads = 1;
+        var hasilImpor = await import('./suara/piper.js');
+        piperFonemizer = hasilImpor.createPiperPhonemize;
+        if (!piperFonemizer) throw new Error('createPiperPhonemize tidak ditemukan');
+        var respKonfig = await fetch(URL_MODEL_SUARA + '.json');
+        if (!respKonfig.ok) throw new Error('konfig model gagal dimuat');
+        piperKonfig = await respKonfig.json();
+        var respModel = await fetch(URL_MODEL_SUARA);
+        if (!respModel.ok) throw new Error('model suara gagal dimuat');
+        var bufModel = await respModel.arrayBuffer();
+        piperSesi = await window.ort.InferenceSession.create(bufModel);
+        piperStatus = 'siap';
+        if (window.console && console.info) console.info('[suara] Piper siap: id_ID-news_tts-medium (Q8)');
+        return true;
+      } catch (e) {
+        piperStatus = 'gagal';
+        if (window.console && console.warn) console.warn('[suara] Piper gagal dimuat, memakai suara perangkat. Sebab:', e);
+        return false;
+      }
+    })();
+    return piperJanji;
+  }
+
+  function piperFonem(teks) {
+    return new Promise(function (resolve, reject) {
+      var selesai = false;
+      function gagal(err) { if (!selesai) { selesai = true; reject(err); } }
+      var janjiModul;
+      try {
+        janjiModul = piperFonemizer({
+          print: function (data) {
+            if (selesai) return;
+            try {
+              var parsed = JSON.parse(data);
+              if (parsed && parsed.phoneme_ids) { selesai = true; resolve(parsed.phoneme_ids); }
+            } catch (e) { /* baris keluaran bukan JSON fonem; abaikan */ }
+          },
+          printErr: function (pesan) { gagal(new Error(String(pesan))); },
+          locateFile: function (url) {
+            if (url.endsWith('.wasm')) return URL_FONEM_WASM;
+            if (url.endsWith('.data')) return URL_FONEM_DATA;
+            return url;
+          }
+        });
+      } catch (e) { gagal(e); return; }
+      Promise.resolve(janjiModul).then(function (modul) {
+        try {
+          modul.callMain([
+            '-l', (piperKonfig.espeak && piperKonfig.espeak.voice) || 'id',
+            '--input', JSON.stringify([{ text: teks }]),
+            '--espeak_data', '/espeak-ng-data'
+          ]);
+        } catch (e) { gagal(e); }
+      }).catch(gagal);
+    });
+  }
+
+  function pcmKeWav(buffer, sampleRate) {
+    var headerLength = 44;
+    var view = new DataView(new ArrayBuffer(buffer.length * 2 + headerLength));
+    view.setUint32(0, 0x46464952, true);
+    view.setUint32(4, view.buffer.byteLength - 8, true);
+    view.setUint32(8, 0x45564157, true);
+    view.setUint32(12, 0x20746d66, true);
+    view.setUint32(16, 0x10, true);
+    view.setUint16(20, 0x0001, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, 2 * sampleRate, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    view.setUint32(36, 0x61746164, true);
+    view.setUint32(40, 2 * buffer.length, true);
+    var p = headerLength;
+    for (var i = 0; i < buffer.length; i++) {
+      var v = buffer[i];
+      if (v >= 1) view.setInt16(p, 0x7fff, true);
+      else if (v <= -1) view.setInt16(p, -0x8000, true);
+      else view.setInt16(p, (v * 0x8000) | 0, true);
+      p += 2;
+    }
+    return view.buffer;
+  }
+
+  function piperSintesis(teks) {
+    return piperFonem(teks).then(function (ids) {
+      var ort = window.ort;
+      function tensorIds(daftar) {
+        return new ort.Tensor('int64', BigInt64Array.from(daftar.map(function (n) { return BigInt(n); })), [1, daftar.length]);
+      }
+      var inf = piperKonfig.inference || {};
+      var masukan = {
+        input: tensorIds(ids),
+        input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)])),
+        scales: new ort.Tensor('float32', Float32Array.from([
+          inf.noise_scale != null ? inf.noise_scale : 0.667,
+          inf.length_scale != null ? inf.length_scale : 1.0,
+          inf.noise_w != null ? inf.noise_w : 0.8
+        ]), [3])
+      };
+      var petaSid = piperKonfig.speaker_id_map || {};
+      if (Object.keys(petaSid).length) {
+        masukan.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(0)]));
+      }
+      return piperSesi.run(masukan).then(function (hasil) {
+        var pcm = hasil.output.data;
+        return new Blob([pcmKeWav(pcm, piperKonfig.audio.sample_rate)], { type: 'audio/wav' });
+      });
+    });
+  }
+
+  /* ---------- cadangan: speechSynthesis perangkat ---------- */
+  var daftarSuara = [];
   function perbaruiDaftarSuara() {
     if (!('speechSynthesis' in window)) { daftarSuara = []; return; }
     daftarSuara = window.speechSynthesis.getVoices() || [];
   }
   function suaraIndonesia() {
-    var cadangan = null;
+    /* Suara id non-Google diutamakan; suara Google hanya bila tidak ada
+       suara Bahasa Indonesia lain sama sekali. */
+    var google = null;
+    var lain = null;
     for (var i = 0; i < daftarSuara.length; i++) {
       var v = daftarSuara[i];
       if ((v.lang || '').toLowerCase().replace('_', '-').indexOf('id') !== 0) continue;
-      if ((v.name || '').toLowerCase().indexOf('google') >= 0) return v;
-      if (!cadangan) cadangan = v;
+      if ((v.name || '').toLowerCase().indexOf('google') >= 0) { if (!google) google = v; }
+      else if (!lain) lain = v;
     }
-    return cadangan;
+    return lain || google;
   }
   if ('speechSynthesis' in window) {
     perbaruiDaftarSuara();
@@ -163,7 +310,6 @@
       window.speechSynthesis.onvoiceschanged = function () { perbaruiDaftarSuara(); };
     }
   }
-
   function buatUcapan(teks) {
     var u = new SpeechSynthesisUtterance(teks);
     u.lang = 'id-ID';
@@ -175,45 +321,185 @@
     }
     return u;
   }
-  function teksSoalLengkap(s) {
-    var huruf = ['A', 'B', 'C', 'D'];
-    var teks = s.q;
-    for (var i = 0; i < 4; i++) teks += ' Pilihan ' + huruf[i] + ': ' + s.o[i] + '.';
-    return teks;
+
+  /* ---------- pemotongan teks ---------- */
+  function pecahKalimat(teks) {
+    var hasil = [];
+    var buf = '';
+    var t = String(teks || '');
+    for (var i = 0; i < t.length; i++) {
+      buf += t[i];
+      if ((t[i] === '.' || t[i] === '!' || t[i] === '?') &&
+          (i + 1 >= t.length || t[i + 1] === ' ')) {
+        if (buf.trim()) hasil.push(buf.trim());
+        buf = '';
+      }
+    }
+    if (buf.trim()) hasil.push(buf.trim());
+    return hasil;
   }
+  function bersihAkhir(teks) {
+    return String(teks || '').replace(/[\s.]+$/, '');
+  }
+  function potonganSoal(s) {
+    var hasil = pecahKalimat(s.q);
+    var huruf = ['A', 'B', 'C', 'D'];
+    for (var i = 0; i < 4; i++) {
+      hasil.push(huruf[i] + '. ' + bersihAkhir(s.o[i]) + '.');
+    }
+    return hasil;
+  }
+  function potonganHasil(status, s) {
+    var awal;
+    if (status === 'benar') {
+      awal = 'Benar!';
+    } else if (status === 'salah') {
+      awal = 'Jawaban yang benar adalah ' + bersihAkhir(s.o[s.a]) + '.';
+    } else {
+      awal = 'Waktu habis. Jawaban yang benar adalah ' + bersihAkhir(s.o[s.a]) + '.';
+    }
+    var hasil = [awal];
+    if (s.e) {
+      var kalimat = pecahKalimat(s.e);
+      for (var i = 0; i < kalimat.length; i++) hasil.push(kalimat[i]);
+    }
+    return hasil;
+  }
+
+  /* ---------- pemutar urutan potongan ---------- */
+  var pemutarAudio = null;
+  var antrePutar = null;
+
+  function elemenPemutar() {
+    if (!pemutarAudio) {
+      pemutarAudio = document.createElement('audio');
+      pemutarAudio.id = 'pemutarSuara';
+      pemutarAudio.preload = 'auto';
+      document.body.appendChild(pemutarAudio);
+    }
+    return pemutarAudio;
+  }
+
+  function hentikanPutar() {
+    tokenBaca++;
+    antrePutar = null;
+    if (pengaturPengawasHasil) { clearTimeout(pengaturPengawasHasil); pengaturPengawasHasil = null; }
+    if (pemutarAudio) {
+      pemutarAudio.onended = null;
+      pemutarAudio.onerror = null;
+      try { pemutarAudio.pause(); pemutarAudio.removeAttribute('src'); pemutarAudio.load(); } catch (e) {}
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  function tandaiMulaiPutar() {
+    if (sedangMembaca) el('angkaDetik').textContent = 'Dengarkan dulu...';
+  }
+
+  function putarPotongan(potongan, selesaiFn) {
+    hentikanPutar();
+    if (!potongan || potongan.length === 0) {
+      if (selesaiFn) selesaiFn();
+      return;
+    }
+    var antre = {
+      token: tokenBaca,
+      potongan: potongan,
+      indeks: 0,
+      selesai: selesaiFn,
+      janjiBlob: {}
+    };
+    antrePutar = antre;
+    if (piperStatus === 'siap') { putarBerikutnyaPiper(antre); return; }
+    if (piperStatus === 'gagal') { putarBerikutnyaCadangan(antre); return; }
+    piperMuat().then(function (ok) {
+      if (antrePutar !== antre || antre.token !== tokenBaca) return;
+      if (ok) putarBerikutnyaPiper(antre);
+      else putarBerikutnyaCadangan(antre);
+    });
+  }
+
+  function ambilBlobPiper(antre, i) {
+    if (!antre.janjiBlob[i]) {
+      antre.janjiBlob[i] = piperSintesis(antre.potongan[i]);
+    }
+    return antre.janjiBlob[i];
+  }
+
+  function putarBerikutnyaPiper(antre) {
+    if (antrePutar !== antre) return;
+    if (antre.indeks >= antre.potongan.length) {
+      antrePutar = null;
+      if (antre.selesai) antre.selesai();
+      return;
+    }
+    var i = antre.indeks;
+    ambilBlobPiper(antre, i).then(function (blob) {
+      if (antrePutar !== antre) return;
+      if (i + 1 < antre.potongan.length) {
+        /* prafetch potongan berikutnya selagi potongan ini diputar */
+        ambilBlobPiper(antre, i + 1).catch(function () {});
+      }
+      var a = elemenPemutar();
+      var url = URL.createObjectURL(blob);
+      var sudahMaju = false;
+      function lanjut() {
+        if (sudahMaju) return;
+        sudahMaju = true;
+        URL.revokeObjectURL(url);
+        antre.indeks++;
+        putarBerikutnyaPiper(antre);
+      }
+      a.onended = lanjut;
+      a.onerror = lanjut;
+      a.src = url;
+      if (i === 0) tandaiMulaiPutar();
+      var janjiPutar = a.play();
+      if (janjiPutar && janjiPutar.catch) janjiPutar.catch(function () { lanjut(); });
+    }).catch(function () {
+      /* sintesis potongan ini gagal: sisa antrean dialihkan ke cadangan */
+      if (antrePutar !== antre) return;
+      putarBerikutnyaCadangan(antre);
+    });
+  }
+
+  function putarBerikutnyaCadangan(antre) {
+    if (antrePutar !== antre) return;
+    if (!('speechSynthesis' in window) || daftarSuara.length === 0 ||
+        antre.indeks >= antre.potongan.length) {
+      antrePutar = null;
+      if (antre.selesai) antre.selesai();
+      return;
+    }
+    var u = buatUcapan(antre.potongan[antre.indeks]);
+    var sudah = false;
+    function lanjut() {
+      if (sudah) return;
+      sudah = true;
+      antre.indeks++;
+      putarBerikutnyaCadangan(antre);
+    }
+    u.onend = lanjut;
+    u.onerror = lanjut;
+    if (antre.indeks === 0) tandaiMulaiPutar();
+    window.speechSynthesis.speak(u);
+  }
+
   function hentikanCadanganBaca() {
     if (pengaturCadanganBaca) { clearTimeout(pengaturCadanganBaca); pengaturCadanganBaca = null; }
   }
   function hentikanBaca() {
-    tokenBaca++;
+    hentikanPutar();
     hentikanCadanganBaca();
     sedangMembaca = false;
     var btn = document.getElementById('btnLewati');
     if (btn) btn.hidden = true;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   }
   function bacakanSoal() {
-    if (!('speechSynthesis' in window) || !sesi) return;
-    var s = sesi.daftar[sesi.indeks];
-    if (!s) return;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(buatUcapan(teksSoalLengkap(s)));
-  }
-  function bacakanHasil(status) {
-    if (!suaraSoalNyala) return;
-    if (!('speechSynthesis' in window) || daftarSuara.length === 0) return;
     if (!sesi) return;
     var s = sesi.daftar[sesi.indeks];
     if (!s) return;
-    var teks;
-    if (status === 'benar') {
-      teks = 'Benar! ' + (s.e || '');
-    } else if (status === 'salah') {
-      teks = 'Jawaban yang benar adalah ' + s.o[s.a] + '. ' + (s.e || '');
-    } else {
-      teks = 'Waktu habis. Jawaban yang benar adalah ' + s.o[s.a] + '. ' + (s.e || '');
-    }
-    window.speechSynthesis.speak(buatUcapan(teks));
+    putarPotongan(potonganSoal(s), null);
   }
   function segarkanLabelSuaraSoal() {
     el('btnSuaraSoal').textContent = 'Suara Soal: ' + (suaraSoalNyala ? 'Nyala' : 'Mati');
@@ -271,6 +557,14 @@
     if (pengaturLanjut) { clearTimeout(pengaturLanjut); pengaturLanjut = null; }
   }
 
+  function jadwalkanLanjutOtomatis(jedaMs) {
+    hentikanLanjut();
+    pengaturLanjut = setTimeout(function () {
+      pengaturLanjut = null;
+      soalBerikutnya();
+    }, jedaMs);
+  }
+
   function mulaiWaktu(detikTotal, selesai) {
     hentikanWaktu();
     detikTerakhirBunyi = -1;
@@ -325,6 +619,7 @@
       terkunci: false
     };
     tampilkan(layarSoal);
+    if (suaraSoalNyala && piperStatus === 'belum') piperMuat();
     tampilSoal();
   }
 
@@ -407,40 +702,40 @@
 
   function lewatiBacaan() {
     if (!sedangMembaca) return;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    hentikanPutar();
     selesaikanBacaan();
   }
 
-  /* Membacakan soal beserta keempat pilihan. Mengembalikan true bila
-     pembacaan dimulai (timer ditunda sampai bacaan selesai); false bila
-     timer harus langsung dimulai (suara soal mati, speechSynthesis tidak
-     ada, atau belum ada suara yang dimuat perangkat). */
+  /* Membacakan soal beserta keempat pilihan sebagai urutan potongan.
+     Mengembalikan true bila pembacaan dimulai (timer ditunda sampai
+     bacaan selesai); false bila timer harus langsung dimulai (suara soal
+     mati, atau Piper gagal DAN tidak ada suara perangkat sama sekali). */
   function mulaiFaseDengar() {
     if (!suaraSoalNyala) return false;
-    if (!('speechSynthesis' in window)) return false;
-    if (daftarSuara.length === 0) {
-      perbaruiDaftarSuara();
-      if (daftarSuara.length === 0) return false;
-    }
     var s = sesi.daftar[sesi.indeks];
     if (!s) return false;
+    if (piperStatus === 'gagal') {
+      if (!('speechSynthesis' in window)) return false;
+      if (daftarSuara.length === 0) {
+        perbaruiDaftarSuara();
+        if (daftarSuara.length === 0) return false;
+      }
+    }
     sedangMembaca = true;
-    var tokenSaya = ++tokenBaca;
     el('btnLewati').hidden = false;
     var batang = el('batangWaktu');
     batang.style.width = '100%';
     batang.classList.remove('kuning', 'merah');
-    el('angkaDetik').textContent = 'Dengarkan dulu...';
-    var teks = teksSoalLengkap(s);
-    var u = buatUcapan(teks);
-    u.onend = function () { if (tokenSaya === tokenBaca) selesaikanBacaan(); };
-    u.onerror = function () { if (tokenSaya === tokenBaca) selesaikanBacaan(); };
-    window.speechSynthesis.speak(u);
-    var perkiraanDetik = Math.min(30, teks.length / 11 + 3);
+    el('angkaDetik').textContent = piperStatus === 'siap' || piperStatus === 'gagal'
+      ? 'Dengarkan dulu...'
+      : 'Menyiapkan suara...';
+    var potongan = potonganSoal(s);
+    putarPotongan(potongan, function () { selesaikanBacaan(); });
+    var totalKarakter = potongan.join(' ').length;
     hentikanCadanganBaca();
     pengaturCadanganBaca = setTimeout(function () {
-      if (tokenSaya === tokenBaca) selesaikanBacaan();
-    }, perkiraanDetik * 1000);
+      selesaikanBacaan();
+    }, Math.min(150, totalKarakter / 9 + 15) * 1000);
     return true;
   }
 
@@ -533,7 +828,26 @@
     btn.textContent = sesi.indeks + 1 >= sesi.daftar.length ? 'Lihat Hasil' : 'Soal Berikutnya';
     btn.hidden = false;
 
-    bacakanHasil(status);
+    /* Pindah soal otomatis: sesudah jawaban dan penjelasannya selesai
+       dibacakan, tunggu 1,2 detik lalu lanjut sendiri. Bila suara mati
+       atau tidak tersedia, lanjut sesudah 1 detik + jeda 1,2 detik.
+       Tombol Soal Berikutnya tetap bisa mendahului dan membatalkan
+       pengatur ini lewat hentikanLanjut di soalBerikutnya. */
+    var potonganH = suaraSoalNyala ? potonganHasil(status, s) : [];
+    if (potonganH.length) {
+      var sudahLanjut = false;
+      var lanjutSekali = function () {
+        if (sudahLanjut) return;
+        sudahLanjut = true;
+        if (pengaturPengawasHasil) { clearTimeout(pengaturPengawasHasil); pengaturPengawasHasil = null; }
+        jadwalkanLanjutOtomatis(1200);
+      };
+      putarPotongan(potonganH, lanjutSekali);
+      var totalKarakterH = potonganH.join(' ').length;
+      pengaturPengawasHasil = setTimeout(lanjutSekali, Math.min(150, totalKarakterH / 9 + 15) * 1000);
+    } else {
+      jadwalkanLanjutOtomatis(2200);
+    }
   }
 
   function soalBerikutnya() {
@@ -672,11 +986,12 @@
     try { localStorage.setItem('cc-suara-soal', suaraSoalNyala ? '1' : '0'); } catch (e) {}
     segarkanLabelSuaraSoal();
     if (!suaraSoalNyala) {
+      var sedangHasil = !!(sesi && sesi.terkunci);
+      hentikanPutar();
       if (sedangMembaca) {
         selesaikanBacaan();
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      } else {
-        hentikanBaca();
+      } else if (sedangHasil) {
+        jadwalkanLanjutOtomatis(2200);
       }
     }
   });
